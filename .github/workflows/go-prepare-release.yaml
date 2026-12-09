@@ -63,6 +63,7 @@ jobs:
           static-secrets: |
             - name: "/sweetrpg/ci/github-app"
               output-name: "private-key"
+              key: "private_key"
 
       - name: Generate token
         id: ci_token
@@ -99,6 +100,7 @@ jobs:
           static-secrets: |
             - name: "/sweetrpg/ci/github-app"
               output-name: "private-key"
+              key: "private_key"
 
       - name: Generate token
         id: ci_token
