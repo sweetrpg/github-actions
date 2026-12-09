@@ -61,7 +61,7 @@ jobs:
           access-type: jwt
           export-secrets-to-environment: false
           static-secrets: |
-            - name: "/sweetrpg/ci/github-app/private-key"
+            - name: "/sweetrpg/ci/github-app"
               output-name: "private-key"
 
       - name: Generate token
@@ -97,7 +97,7 @@ jobs:
           access-type: jwt
           export-secrets-to-environment: false
           static-secrets: |
-            - name: "/sweetrpg/ci/github-app/private-key"
+            - name: "/sweetrpg/ci/github-app"
               output-name: "private-key"
 
       - name: Generate token
