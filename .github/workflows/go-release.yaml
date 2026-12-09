@@ -33,14 +33,29 @@ concurrency: release
 jobs:
   publish:
     environment: release
+    permissions:
+      contents: write
+      id-token: write
     runs-on: ubuntu-latest
     steps:
+      - name: Fetch CI app key from Akeyless
+        id: akeyless
+        if: vars.AKEYLESS_ACCESS_ID != ''
+        uses: akeyless-community/akeyless-github-action@a24ec175da29f6d0b6856c4bb4190d819973ece6 # v1.3.2
+        with:
+          access-id: ${{ vars.AKEYLESS_ACCESS_ID }}
+          access-type: jwt
+          export-secrets-to-environment: false
+          static-secrets: |
+            - name: "/sweetrpg/ci/github-app/private-key"
+              output-name: "private-key"
+
       - name: Generate token
         id: ci_token
         uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.SRPG_CI_APP_ID }}
-          private-key: ${{ secrets.SRPG_CI_PRIVATE_KEY }}
+          private-key: ${{ steps.akeyless.outputs.private-key || secrets.SRPG_CI_PRIVATE_KEY }}
 
       - name: Resolve tag
         id: resolve_tag
