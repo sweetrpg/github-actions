@@ -45,6 +45,7 @@ concurrency: release
 
 jobs:
   require-green-develop:
+    environment: release
     runs-on: ubuntu-latest
     steps:
       - name: Generate token
@@ -63,6 +64,7 @@ jobs:
           token: ${{ steps.ci_token.outputs.token }}
 
   prepare:
+    environment: release
     needs: require-green-develop
     runs-on: ubuntu-latest
     steps:
