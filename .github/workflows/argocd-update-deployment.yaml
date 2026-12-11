@@ -34,14 +34,14 @@ on:
     secrets:
       SRPG_CI_APP_ID:
         required: true
-      SRPG_CI_PRIVATE_KEY:
-        required: true
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   update-deployment:
+    environment: release
     runs-on: ubuntu-latest
     steps:
       - name: Resolve image ref
@@ -58,12 +58,24 @@ jobs:
           fi
           echo "ref=$REF" >> "$GITHUB_OUTPUT"
 
+      - name: Fetch CI app key from Akeyless
+        id: akeyless
+        uses: akeyless-community/akeyless-github-action@a24ec175da29f6d0b6856c4bb4190d819973ece6 # v1.3.2
+        with:
+          access-id: ${{ vars.AKEYLESS_ACCESS_ID }}
+          access-type: jwt
+          export-secrets-to-environment: false
+          static-secrets: |
+            - name: "/sweetrpg/ci/github-app"
+              output-name: "private-key"
+              key: "private_key"
+
       - name: Generate GitHub App token
         id: app_token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ secrets.SRPG_CI_APP_ID }}
-          private-key: ${{ secrets.SRPG_CI_PRIVATE_KEY }}
+          private-key: ${{ steps.akeyless.outputs.private-key }}
           owner: ${{ inputs.argocd-owner }}
           repositories: ${{ inputs.argocd-repo-name }}
 
