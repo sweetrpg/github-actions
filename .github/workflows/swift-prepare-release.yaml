@@ -30,25 +30,37 @@ on:
     secrets:
       SRPG_CI_APP_ID:
         required: true
-      SRPG_CI_PRIVATE_KEY:
-        required: true
 
 permissions:
   contents: write
   pull-requests: write
+  id-token: write
 
 concurrency: release
 
 jobs:
   require-green-develop:
+    environment: release
     runs-on: ubuntu-latest
     steps:
+      - name: Fetch CI app key from Akeyless
+        id: akeyless
+        uses: akeyless-community/akeyless-github-action@a24ec175da29f6d0b6856c4bb4190d819973ece6 # v1.3.2
+        with:
+          access-id: ${{ vars.AKEYLESS_ACCESS_ID }}
+          access-type: jwt
+          export-secrets-to-environment: false
+          static-secrets: |
+            - name: "/sweetrpg/ci/github-app"
+              output-name: "private-key"
+              key: "private_key"
+
       - name: Generate token
         id: ci_token
         uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.SRPG_CI_APP_ID }}
-          private-key: ${{ secrets.SRPG_CI_PRIVATE_KEY }}
+          private-key: ${{ steps.akeyless.outputs.private-key }}
 
       - name: Require green develop CI
         uses: sweetrpg/github-actions/.github/actions/require-green-develop@master
@@ -58,15 +70,28 @@ jobs:
           token: ${{ steps.ci_token.outputs.token }}
 
   prepare:
+    environment: release
     needs: require-green-develop
     runs-on: ubuntu-latest
     steps:
+      - name: Fetch CI app key from Akeyless
+        id: akeyless
+        uses: akeyless-community/akeyless-github-action@a24ec175da29f6d0b6856c4bb4190d819973ece6 # v1.3.2
+        with:
+          access-id: ${{ vars.AKEYLESS_ACCESS_ID }}
+          access-type: jwt
+          export-secrets-to-environment: false
+          static-secrets: |
+            - name: "/sweetrpg/ci/github-app"
+              output-name: "private-key"
+              key: "private_key"
+
       - name: Generate token
         id: ci_token
         uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.SRPG_CI_APP_ID }}
-          private-key: ${{ secrets.SRPG_CI_PRIVATE_KEY }}
+          private-key: ${{ steps.akeyless.outputs.private-key }}
 
       - uses: actions/checkout@v7
         with:
