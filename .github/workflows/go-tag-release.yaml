@@ -12,8 +12,6 @@ on:
     secrets:
       SRPG_CI_APP_ID:
         required: true
-      SRPG_CI_PRIVATE_KEY:
-        required: true
 
 permissions:
   contents: write
@@ -31,7 +29,6 @@ jobs:
     steps:
       - name: Fetch CI app key from Akeyless
         id: akeyless
-        if: vars.AKEYLESS_ACCESS_ID != ''
         uses: akeyless-community/akeyless-github-action@a24ec175da29f6d0b6856c4bb4190d819973ece6 # v1.3.2
         with:
           access-id: ${{ vars.AKEYLESS_ACCESS_ID }}
@@ -47,7 +44,7 @@ jobs:
         uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.SRPG_CI_APP_ID }}
-          private-key: ${{ steps.akeyless.outputs.private-key || secrets.SRPG_CI_PRIVATE_KEY }}
+          private-key: ${{ steps.akeyless.outputs.private-key }}
 
       - name: Resolve release branch
         id: release
