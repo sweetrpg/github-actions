@@ -1,5 +1,7 @@
 name: Rust Tag Release
 
+# push: a merge to master tags the commit. Tagging from pull_request needs the release
+# environment to accept refs/pull/N/merge, which it refuses.
 on:
   workflow_call:
     inputs:
@@ -10,8 +12,6 @@ on:
     secrets:
       SRPG_CI_APP_ID:
         required: true
-      SRPG_CI_PRIVATE_KEY:
-        required: true
 
 permissions:
   contents: write
@@ -20,16 +20,52 @@ concurrency: release
 
 jobs:
   tag-release:
-    if: >
-      github.event.pull_request.merged == true &&
-      startsWith(github.event.pull_request.head.ref, 'release/')
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
-      - name: Validate release branch name
-        id: version
+      - name: Fetch CI app key from Akeyless
+        id: akeyless
+        uses: akeyless-community/akeyless-github-action@a24ec175da29f6d0b6856c4bb4190d819973ece6 # v1.3.2
+        with:
+          access-id: ${{ vars.AKEYLESS_ACCESS_ID }}
+          access-type: jwt
+          export-secrets-to-environment: false
+          static-secrets: |
+            - name: "/sweetrpg/ci/github-app"
+              output-name: "private-key"
+              key: "private_key"
+
+      - name: Generate token
+        id: ci_token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.SRPG_CI_APP_ID }}
+          private-key: ${{ steps.akeyless.outputs.private-key }}
+
+      - name: Resolve release branch
+        id: release
         env:
-          BRANCH: ${{ github.event.pull_request.head.ref }}
+          GH_TOKEN: ${{ steps.ci_token.outputs.token }}
+          EVENT: ${{ github.event_name }}
+          PR_HEAD: ${{ github.event.pull_request.head.ref }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            [ "$PR_MERGED" = "true" ] && BRANCH="$PR_HEAD" || BRANCH=""
+          else
+            BRANCH=$(gh api "repos/${REPO}/commits/${SHA}/pulls" --jq '[.[] | select(.merged_at != null and .base.ref == "master" and .head.repo.full_name == env.REPO and (.head.ref | startswith("release/")))] | first | .head.ref // empty')
+          fi
+          if [ -z "$BRANCH" ]; then
+            echo "No merged release/* PR for this event; nothing to tag."
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           VERSION="${BRANCH#release/}"
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::Branch '$BRANCH' does not match release/<semantic-version>"
@@ -37,27 +73,22 @@ jobs:
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Generate token
-        id: psw_ci_token
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ secrets.SRPG_CI_APP_ID }}
-          private-key: ${{ secrets.SRPG_CI_PRIVATE_KEY }}
-
       - name: Checkout ${{ inputs.release-branch }}
+        if: steps.release.outputs.version != ''
         uses: actions/checkout@v7
         with:
-          token: ${{ steps.psw_ci_token.outputs.token }}
-          ref: ${{ inputs.release-branch }}
+          token: ${{ steps.ci_token.outputs.token }}
+          ref: ${{ github.event_name == 'push' && github.sha || inputs.release-branch }}
           fetch-depth: 0
           fetch-tags: true
 
       - name: Tag release
+        if: steps.release.outputs.version != ''
         env:
-          TAG: v${{ steps.version.outputs.version }}
+          TAG: v${{ steps.release.outputs.version }}
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
           git config --global user.email "ci@sweetrpg.com"
           git config --global user.name "SweetRPG CI"
-          git pull
-          git tag -a "$TAG" -m "Release ${{ steps.version.outputs.version }}"
+          git tag -a "$TAG" -m "Release $VERSION"
           git push origin "$TAG"

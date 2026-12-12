@@ -37,9 +37,6 @@ on:
       SRPG_CI_APP_ID:
         description: "Required only when merge-back-branch is non-empty."
         required: false
-      SRPG_CI_PRIVATE_KEY:
-        description: "Required only when merge-back-branch is non-empty."
-        required: false
 
 permissions:
   contents: write
@@ -49,6 +46,7 @@ concurrency: release
 
 jobs:
   publish:
+    environment: release
     runs-on: ubuntu-latest
 
     steps:
@@ -115,13 +113,26 @@ jobs:
           tag_name: ${{ steps.resolve_tag.outputs.tag }}
           body_path: RELEASE_NOTES.md
 
+      - name: Fetch CI app key from Akeyless
+        id: akeyless
+        if: inputs.merge-back-branch != ''
+        uses: akeyless-community/akeyless-github-action@a24ec175da29f6d0b6856c4bb4190d819973ece6 # v1.3.2
+        with:
+          access-id: ${{ vars.AKEYLESS_ACCESS_ID }}
+          access-type: jwt
+          export-secrets-to-environment: false
+          static-secrets: |
+            - name: "/sweetrpg/ci/github-app"
+              output-name: "private-key"
+              key: "private_key"
+
       - name: Generate token
         id: ci_token
         if: inputs.merge-back-branch != ''
         uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.SRPG_CI_APP_ID }}
-          private-key: ${{ secrets.SRPG_CI_PRIVATE_KEY }}
+          private-key: ${{ steps.akeyless.outputs.private-key }}
 
       # Uses the "Merge a branch" REST API instead of a local `git merge` + `git push`: the
       # merge-back branch's ruleset requires every commit to be signed, and a merge commit built
