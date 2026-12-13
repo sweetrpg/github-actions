@@ -110,9 +110,7 @@ jobs:
       - name: Build sdist/wheel
         id: build
         if: inputs.publish-to-pypi
-        run: |
-          uv pip install build
-          python -m build
+        run: uv build
 
       - name: Publish to PyPI
         id: publish_pypi
